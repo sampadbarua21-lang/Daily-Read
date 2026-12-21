@@ -1,0 +1,69 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Daily Reads</title>
+<link href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,400;7..72,700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#fbfcfd;--ink:#14213d;--dim:#667085;--line:#dde2ea;--mark:#ffc43d;color-scheme:light dark}
+@media(prefers-color-scheme:dark){:root{--bg:#101828;--ink:#e8ecf4;--dim:#98a2b3;--line:#2b3649}}
+body{margin:0 auto;max-width:40rem;padding:0 1rem 3rem;background:var(--bg);color:var(--ink);font:1rem/1.65 Literata,Georgia,serif;overflow-wrap:anywhere}
+header{position:sticky;top:0;background:var(--bg);display:flex;gap:.5rem;align-items:center;padding:.8rem 0;border-bottom:2px solid var(--ink)}
+h1{font-size:1.3rem;margin:0;flex:1}
+h2{line-height:1.25}
+a{color:inherit}
+button{font:inherit;color:inherit;background:none;border:0;padding:.35rem .6rem;border-radius:4px}
+button[aria-pressed=true]{background:var(--mark);color:#14213d}
+article{display:flex;gap:.5rem;align-items:start;padding:1rem 0;border-bottom:1px solid var(--line)}
+article a{flex:1;text-decoration:none;font-weight:700;line-height:1.35}
+small{display:block;color:var(--dim);font-weight:400;margin:.3rem 0}
+.read a{font-weight:400;color:var(--dim)}
+#text{white-space:pre-line}
+</style>
+<header><h1>Daily Reads</h1><button id="tL">Latest</button><button id="tS">Saved</button></header>
+<main id="m"></main>
+<script>
+const load=k=>{try{return JSON.parse(localStorage.getItem(k))||{}}catch{return {}}};
+const store=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{alert("Couldn't save. Browser storage is full or blocked.")}};
+const saved=load("saved"),read=load("read");
+let data={articles:[],failed:[]},tab="latest",msg="Loading…";
+const el=(tag,text,parent)=>{const e=document.createElement(tag);e.textContent=text;parent.append(e);return e};
+const meta=a=>a.source+", "+new Date(a.date).toLocaleDateString("en-IN",{day:"numeric",month:"short"});
+function saveButton(a,parent){
+  const b=el("button",saved[a.url]?"Saved":"Save",parent);
+  b.setAttribute("aria-pressed",!!saved[a.url]);
+  b.onclick=()=>{if(saved[a.url])delete saved[a.url];else saved[a.url]=a;store("saved",saved);show()};
+}
+function show(){
+  const url=decodeURIComponent(location.hash.slice(1));
+  const open=url&&(saved[url]||data.articles.find(a=>a.url===url));
+  m.textContent="";
+  tL.setAttribute("aria-pressed",tab==="latest");
+  tS.setAttribute("aria-pressed",tab==="saved");
+  if(open){
+    read[url]=1;store("read",read);
+    el("h2",open.title,m);el("small",meta(open),m);saveButton(open,m);
+    el("div",open.body||"This site sends no preview.",m).id="text";
+    const link=el("a","Read on the original site",el("p","",m));
+    link.href=open.url;link.target="_blank";link.rel="noopener";
+    return;
+  }
+  const list=tab==="saved"?Object.values(saved).sort((a,b)=>b.date.localeCompare(a.date)):data.articles;
+  if(!list.length)el("p",tab==="saved"?"Nothing saved yet. Tap Save on any article.":msg,m);
+  for(const a of list){
+    const row=el("article","",m);
+    if(read[a.url])row.className="read";
+    const link=el("a",a.title,row);
+    link.href="#"+encodeURIComponent(a.url);
+    el("small",meta(a),link);saveButton(a,row);
+  }
+  if(tab==="latest"&&data.failed.length)el("small","Couldn't fetch: "+data.failed.join(", "),m);
+}
+const go=t=>{tab=t;history.replaceState(null,"",location.pathname);show()};
+tL.onclick=()=>go("latest");tS.onclick=()=>go("saved");
+onhashchange=onpopstate=()=>{show();scrollTo(0,0)};
+fetch("articles.json",{cache:"no-store"}).then(r=>r.json())
+  .then(d=>{data=d;msg="No articles yet. Add your sites to sites.txt."})
+  .catch(()=>{msg="Couldn't load articles. Check that the daily update has run."})
+  .finally(show);
+show();
+</script>
