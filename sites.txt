@@ -1,2 +1,4 @@
 # Add one site per line below, for example:
-# https://example.com
+# https://www.wikipedia.org/
+# https://www.worldhistory.org/
+# https://www.atlasobscura.com/
